@@ -1,20 +1,265 @@
-const people=[{id:'maya',name:'Maya Kapoor',role:'Vocalist · Songwriter',type:'Individuals',city:'Bengaluru, India',genre:['Alternative R&B','Neo-soul'],quote:'If you’re obsessed with cinematic synths, we’ll probably make something insane.',looking:'Music producer',art:'maya.',color:'',track:'After hours',artist:'Radiohead changed how I think about production.',dream:'An orchestral electronic album, performed live.'},{id:'arjun',name:'Arjun Mehta',role:'Producer · Sound designer',type:'Individuals',city:'Mumbai, India',genre:['Electronic','Ambient'],quote:'I collect sounds from places I’ve never been. Let’s build a world nobody has heard before.',looking:'Vocalist / songwriter',art:'AM/FM',color:'radial-gradient(at 20% 20%,#c67437,transparent 65%),linear-gradient(130deg,#3e271c,#be5935,#d99b55)',track:'Slow orbit',artist:'James Blake taught me that silence can be an instrument.',dream:'A live set inside a planetarium.'},{id:'velvet',name:'Velvet Sunday',role:'Indie band · 4 members',type:'Bands',city:'Delhi, India',genre:['Indie rock','Dream pop'],quote:'Sunday afternoon energy. Friday night volume. Looking for our missing fifth member.',looking:'Keyboardist',art:'VELVET\nSUNDAY',color:'radial-gradient(at 25% 10%,#89b7a7,transparent 65%),linear-gradient(120deg,#16382f,#4e8272,#a1b6a2)',track:'Soft landing',artist:'Beach House, always. We love a melody that stays with you.',dream:'Our first album recorded in a cabin.'},{id:'northlight',name:'Northlight Studios',role:'Independent studio · Film & media',type:'Organizations',city:'Bengaluru, India',genre:['Film score','Electronic'],quote:'Great stories deserve sounds that stay with you long after the credits.',looking:'Film composer',art:'N / L',color:'linear-gradient(135deg,#20294f,#465b9a,#89a4c9)',track:'Northern lights',artist:'Trent Reznor & Atticus Ross — texture is storytelling.',dream:'An experimental score for our next independent film.'}];
-const opportunities=[{name:'Northlight Studios',title:'Score a story worth telling.',role:'Film composer',desc:'Blend orchestral scoring with experimental electronic production for an independent short film.',meta:'Bengaluru · Paid project',context:'We need someone who can blend orchestral scoring with experimental electronic production.'},{name:'Velvet Sunday',title:'Our fifth member, maybe you?',role:'Keyboardist',desc:'An indie / dream pop band looking for a keyboardist for weekend rehearsals and a new live set.',meta:'Delhi · Band recruitment',context:'Join our indie band as a keyboardist for rehearsals and live shows.'},{name:'Maya Kapoor',title:'Let’s make the late-night EP.',role:'Music producer',desc:'Looking for a producer who loves cinematic synths, warm basslines, and ideas that feel a little strange.',meta:'Remote · Collaboration',context:people[0].quote}];
-let page='discover',filter='All',query='',target=null,selected=0;
-let inbox=[],saved=[];
-const main=document.getElementById('main'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function heading(eye,title,desc){return `<div class="intro"><div><small class="eyebrow">${eye}</small><h1>${title}</h1><p>${desc}</p></div><div class="edition">YOUR NEXT COLLABORATION<br>IS ONE SCROLL AWAY ↙</div></div>`}
-function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));document.getElementById('count').textContent=inbox.length||'';
-if(page==='discover'){main.innerHTML=heading('GOOD PEOPLE. GREAT SOUND.','Find your sound.<br><em>Find your people.</em>','A little less networking. A little more making music.')+`<div class="filters">${['All','Individuals','Bands','Organizations','Saved'].map(f=>`<button class="chip ${f===filter?'active':''}" data-filter="${f}">${f==='All'?'All creatives':f}</button>`).join('')}<input aria-label="Search creatives" class="search" id="search" placeholder="⌕  Name, genre, city" value="${esc(query)}"></div><div class="grid"><section id="feed"></section><section class="right-panel"><div class="side-box feature"><small>THE NEXT GREAT THING</small><h3>It starts with<br>“let’s make<br>something.”</h3><p>Find a collaborator who hears the world a little like you do.</p><button data-page="profile">Make yourself discoverable ↗</button></div><div class="side-box"><h3>Open opportunities <span style="color:var(--lime)">↗</span></h3>${opportunities.map((o,i)=>`<button class="mini" data-opp="${i}"><span class="mini-icon">${['♫','⌁','∿'][i]}</span><span><b>${o.role}</b><small>${o.name}</small></span></button>`).join('')}<button class="side-link" data-page="explore">Explore all opportunities →</button></div><div class="side-box"><small class="eyebrow">THE MUSICALITY WAY</small><p style="margin-top:12px">Lead with your sound.<br>Follow your curiosity.<br>Make something together.</p><p style="font-size:9px;margin-top:18px">INTERACTIVE PROTOTYPE · SAMPLE PROFILES</p></div></section></div>`;renderFeed();document.getElementById('search').oninput=e=>{query=e.target.value;renderFeed()};}
-if(page==='explore')main.innerHTML=heading('MAKE YOUR NEXT MOVE','Good ideas need<br><em>the right people.</em>','Projects, bands, and creative possibilities. Pick what speaks to you.')+`<div class="opps">${opportunities.map((o,i)=>`<article class="opp"><small class="eyebrow">LOOKING FOR · ${o.role.toUpperCase()}</small><h2>${o.title}</h2><small>${o.name} · ${o.meta}</small><p>${o.desc}</p><button class="primary" data-opp="${i}">Reply to opportunity ↗</button></article>`).join('')}</div>`;
-if(page==='messages'){main.innerHTML=heading('THE START OF SOMETHING','Your <em>conversations.</em>','Every great collaboration starts with a hello.')+(inbox.length?`<div class="message-layout"><div class="threads">${inbox.map((x,i)=>`<button class="thread ${i===selected?'active':''}" data-thread="${i}"><b>${esc(x.name)}</b><small>${esc(x.messages.at(-1).slice(0,50))}</small></button>`).join('')}</div><section class="conversation"><h2>${esc(inbox[selected].name)}</h2><blockquote>Replying to: ${esc(inbox[selected].context)}</blockquote>${inbox[selected].messages.map(m=>`<div class="bubble">${esc(m)}</div>`).join('')}<p class="hint">Demo conversation · messages are stored on your device.</p><textarea id="followup" rows="2" placeholder="Keep the conversation going…" aria-label="Message"></textarea><button class="primary" id="follow-send">Send ↗</button></section></div>`:`<div class="empty">Your next collaborator is out there.<br>Reply to a profile or an opportunity to start a conversation.<br><button class="primary" data-page="discover" style="margin-top:20px">Discover creatives →</button></div>`);if(inbox.length)document.getElementById('follow-send').onclick=()=>{let value=document.getElementById('followup').value.trim();if(value){inbox[selected].messages.push(value);persist();render()}};}
-if(page==='profile'){renderAccountProfile();}}
+const main = document.getElementById('main');
+const composeDialog = document.getElementById('compose');
+const messageInput = document.getElementById('message');
+const sendButton = document.getElementById('send');
+const categories = ['Individuals', 'Bands', 'Organizations'];
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[c]);
+let page = 'discover';
+let pageVersion = 0;
+let directory = [];
+let listings = [];
+let conversations = new Map();
+let selected = null;
+let target = null;
+let filter = 'All';
+let query = '';
+let saved = [];
+let toastTimer;
 
-function renderFeed(){let list=people.filter(p=>(filter==='All'||filter===p.type||filter==='Saved'&&saved.includes(p.id))&&JSON.stringify(p).toLowerCase().includes(query.toLowerCase()));document.getElementById('feed').innerHTML=list.length?list.map((p,i)=>`<article class="profile-card"><div class="art" style="${p.color?'background:'+p.color:''}"><span class="art-label">SOUND / IDENTITY / CONNECTION</span><span class="available">Open to collaborate</span><div class="art-title">${p.art.replace('\n','<br>')}</div><div class="art-footer"><span>0${people.indexOf(p)+1} / ${p.genre[0].toUpperCase()}</span><button class="preview" data-preview="${p.id}">▶ Hear the vibe · demo</button></div></div><div class="card-body"><div class="name-row"><div><h2>${p.name}</h2><p>${p.role} &nbsp;·&nbsp; ${p.city}</p></div><button aria-label="Save ${p.name}" class="save ${saved.includes(p.id)?'saved':''}" data-save="${p.id}">${saved.includes(p.id)?'♥':'♡'}</button></div><div class="tags">${p.genre.map(g=>`<span>${g}</span>`).join('')}</div><p class="quote">“${p.quote}”</p><div class="looking"><div><small>LOOKING FOR</small><b>${p.looking} ↗</b></div><button class="primary" data-message="${p.id}">Message ↗</button></div><div class="prompts"><div class="prompt"><small>THE ARTIST WHO CHANGED HOW I HEAR MUSIC</small><p>${p.artist}</p></div><div class="prompt"><small>MY DREAM PROJECT</small><p>${p.dream}</p></div></div></div></article>${i<list.length-1?'<div class="next">KEEP THE DISCOVERY GOING ↓</div>':''}`).join(''):'<div class="empty">No creatives found. Try another genre or filter.</div>';}
-function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',2600)}
-function compose(name,context){target={name,context};document.getElementById('recipient').textContent='Say hello to '+name;document.getElementById('context').textContent=context;document.getElementById('message').value='';document.getElementById('compose').showModal()}
-function persist(){localStorage.setItem(storageKey('inbox'),JSON.stringify(inbox))}
-document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.page){page=b.dataset.page;render();window.scrollTo(0,0)}if(b.dataset.filter){filter=b.dataset.filter;render()}if(b.dataset.save){let id=b.dataset.save;saved=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];localStorage.setItem(storageKey('saved'),JSON.stringify(saved));renderFeed()}if(b.dataset.message){let p=people.find(x=>x.id===b.dataset.message);compose(p.name,p.quote)}if(b.dataset.opp){let o=opportunities[+b.dataset.opp];compose(o.name,o.context)}if(b.dataset.thread){selected=+b.dataset.thread;render()}if(b.dataset.preview){let p=people.find(x=>x.id===b.dataset.preview);document.getElementById('track').textContent=p.track;document.getElementById('artist').textContent=p.name+' · synthesized demo preview';startAudio()}});
-document.getElementById('send').onclick=()=>{let m=document.getElementById('message').value.trim();if(!m){document.getElementById('message').focus();return}let i=inbox.findIndex(x=>x.name===target.name&&x.context===target.context);if(i<0){inbox.push({...target,messages:[m]});i=inbox.length-1}else inbox[i].messages.push(m);selected=i;persist();document.getElementById('compose').close();toast('Message saved to your demo inbox.');document.getElementById('count').textContent=inbox.length};
-const wave=document.getElementById('wave');wave.innerHTML=Array.from({length:90},(_,i)=>`<i style="height:${6+Math.abs(Math.sin(i*1.7))*22}px;animation-delay:${i%7/10}s"></i>`).join('');
-let audioCtx,gain,playing=false,started=0,timer,muted=false;function stopAudio(){if(audioCtx)audioCtx.close();playing=false;clearInterval(timer);wave.classList.remove('playing');document.getElementById('play').textContent='▶'}function startAudio(){stopAudio();const AC=window.AudioContext||window.webkitAudioContext;if(!AC){toast('Audio preview is unavailable in this browser.');return}audioCtx=new AC();gain=audioCtx.createGain();gain.gain.value=muted?0:.12;gain.connect(audioCtx.destination);let notes=[220,261.63,329.63,293.66,220,349.23,329.63,261.63];for(let i=0;i<48;i++){let osc=audioCtx.createOscillator(),env=audioCtx.createGain();osc.type='sine';osc.frequency.value=notes[i%8];osc.connect(env);env.connect(gain);let t=audioCtx.currentTime+i*.5;env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(.65,t+.025);env.gain.exponentialRampToValueAtTime(.001,t+.48);osc.start(t);osc.stop(t+.5)}playing=true;started=Date.now();wave.classList.add('playing');document.getElementById('play').textContent='Ⅱ';timer=setInterval(()=>{let sec=Math.floor((Date.now()-started)/1000);document.getElementById('time').textContent='0:'+String(Math.min(sec,24)).padStart(2,'0')+' / 0:24';if(sec>=24)stopAudio()},250)}document.getElementById('play').onclick=()=>playing?stopAudio():startAudio();document.getElementById('mute').onclick=()=>{muted=!muted;if(gain)gain.gain.value=muted?0:.12;document.getElementById('mute').textContent=muted?'×':'♫'};
+function heading(title, description) {
+  return `<div class="intro"><div><h1>${title}</h1><p>${description}</p></div></div>`;
+}
+
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+function resetWorkspace() {
+  pageVersion++;
+  page = 'discover';
+  directory = [];
+  listings = [];
+  conversations = new Map();
+  selected = null;
+  target = null;
+  filter = 'All';
+  query = '';
+  saved = currentUser ? readAccountList('saved') : [];
+  messageInput.value = '';
+  composeDialog.close();
+}
+
+function requireProfile() {
+  if (currentProfile) return true;
+  toast('Save your profile to continue.');
+  page = 'profile';
+  render();
+  return false;
+}
+
+async function render() {
+  const version = ++pageVersion;
+  document.querySelectorAll('nav button').forEach(b => {
+    b.classList.toggle('active', b.dataset.page === page);
+  });
+  if (!currentUser) {
+    main.replaceChildren();
+    return;
+  }
+  if (page === 'profile') {
+    renderAccountProfile();
+    return;
+  }
+
+  main.innerHTML = '<p class="empty" role="status">Loading…</p>';
+  try {
+    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages };
+    const draw = await actions[page]();
+    if (version === pageVersion) draw();
+  } catch {
+    if (version === pageVersion) {
+      main.innerHTML = '<div class="empty">Could not load this page. <button class="primary" id="retry">Try again</button></div>';
+      document.getElementById('retry').onclick = render;
+    }
+  }
+}
+
+async function loadDiscovery() {
+  const { data, error } = await musicalityClient.from('profiles')
+    .select('id,name,role,city,genres,looking,prompt,kind')
+    .eq('discoverable', true).neq('id', currentUser.id).order('name').order('id');
+  if (error) throw error;
+  return () => {
+    directory = data;
+    main.innerHTML = heading('Find your sound.<br><em>Find your people.</em>', 'Discover musicians, bands, and studios looking for collaborators.') +
+      `<div class="filters">${['All', ...categories, 'Saved'].map(value =>
+        `<button class="chip ${value === filter ? 'active' : ''}" data-filter="${value}">${value}</button>`
+      ).join('')}<input aria-label="Search creatives" class="search" id="search" placeholder="Name, genre, city" value="${esc(query)}"></div><section id="feed"></section>`;
+    document.getElementById('search').oninput = event => { query = event.target.value; drawDirectory(); };
+    drawDirectory();
+  };
+}
+
+function drawDirectory() {
+  const term = query.trim().toLowerCase();
+  const profiles = directory.filter(profile =>
+    (filter === 'All' || filter === profile.kind || (filter === 'Saved' && saved.includes(profile.id))) &&
+    [profile.name, profile.role, profile.genres, profile.city].join(' ').toLowerCase().includes(term)
+  );
+  document.getElementById('feed').innerHTML = profiles.map(profile => {
+    const isSaved = saved.includes(profile.id);
+    return `<article class="profile-card live-card"><div class="card-body">
+      <div class="name-row"><div><small class="eyebrow">${esc(profile.kind)}</small><h2>${esc(profile.name)}</h2>
+      <p>${[profile.role, profile.city].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <button class="save ${isSaved ? 'saved' : ''}" aria-label="Save ${esc(profile.name)}" aria-pressed="${isSaved}" data-save="${profile.id}">${isSaved ? '♥' : '♡'}</button></div>
+      <div class="tags">${profile.genres.split(',').map(genre => genre.trim()).filter(Boolean).map(genre => `<span>${esc(genre)}</span>`).join('')}</div>
+      ${profile.prompt ? `<p class="quote">${esc(profile.prompt)}</p>` : ''}
+      <div class="looking"><div><small>LOOKING FOR</small><b>${esc(profile.looking || 'Collaborators')}</b></div>
+      <button class="primary" data-message="${profile.id}">Message ↗</button></div>
+    </div></article>`;
+  }).join('') || '<p class="empty">No matching profiles. Try another search or filter.</p>';
+}
+
+async function loadOpportunities() {
+  const { data, error } = await musicalityClient.from('opportunities')
+    .select('id,owner_id,title,description,profiles(name)').order('id', { ascending: false });
+  if (error) throw error;
+  return () => {
+    listings = data;
+    main.innerHTML = heading('Open <em>opportunities.</em>', 'Find a project or post a call for collaborators.') +
+      (currentProfile?.discoverable ? `<form class="edit" id="new-listing">
+        <label for="listing-title">Title</label><input class="edit-input" id="listing-title" name="title" maxlength="120" required>
+        <label for="listing-description">Description</label><textarea id="listing-description" name="description" maxlength="2000" required></textarea>
+        <button class="primary">Publish opportunity ↗</button></form>` :
+      '<p class="hint">Make your profile discoverable to post an opportunity. <button class="side-link" data-page="profile">Edit profile →</button></p>') +
+      `<div class="opps">${listings.map(item => `<article class="opp"><small class="eyebrow">${esc(item.profiles?.name)}</small>
+        <h2>${esc(item.title)}</h2><p class="user-copy">${esc(item.description)}</p>
+        ${item.owner_id === currentUser.id
+          ? `<button class="side-link" data-remove="${item.id}">Remove opportunity</button>`
+          : `<button class="primary" data-reply="${item.id}">Reply ↗</button>`}
+      </article>`).join('') || '<p class="empty">No opportunities have been posted yet.</p>'}</div>`;
+    const form = document.getElementById('new-listing');
+    if (form) form.onsubmit = publishOpportunity;
+  };
+}
+
+async function publishOpportunity(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = Object.fromEntries(new FormData(form));
+  const title = values.title.trim();
+  const description = values.description.trim();
+  if (!title || !description) { toast('Add a title and description.'); return; }
+  const button = form.querySelector('button');
+  button.disabled = true;
+  const version = pageVersion;
+  try {
+    const { error } = await musicalityClient.from('opportunities').insert({ title, description });
+    if (error) throw error;
+    if (version === pageVersion) render();
+  } catch {
+    if (version === pageVersion) toast('Could not publish this opportunity.');
+  } finally { button.disabled = false; }
+}
+
+async function removeOpportunity(button) {
+  button.disabled = true;
+  const version = pageVersion;
+  try {
+    const { error } = await musicalityClient.from('opportunities').delete().eq('id', button.dataset.remove);
+    if (error) throw error;
+    if (version === pageVersion) render();
+  } catch {
+    if (version === pageVersion) toast('Could not remove this opportunity.');
+  } finally { button.disabled = false; }
+}
+
+async function loadMessages() {
+  const userId = currentUser.id;
+  const { data, error } = await musicalityClient.from('messages')
+    .select('id,sender_id,recipient_id,body,created_at,sender:profiles!messages_sender_id_fkey(name),recipient:profiles!messages_recipient_id_fkey(name)')
+    .order('id', { ascending: false }).limit(200);
+  if (error) throw error;
+  return () => {
+    conversations = new Map();
+    for (const message of data) {
+      const outgoing = message.sender_id === userId;
+      const id = outgoing ? message.recipient_id : message.sender_id;
+      const name = (outgoing ? message.recipient : message.sender)?.name || 'Musicality member';
+      if (!conversations.has(id)) conversations.set(id, { id, name, messages: [] });
+      conversations.get(id).messages.push(message);
+    }
+    if (!conversations.has(selected)) selected = conversations.keys().next().value;
+    drawMessages();
+  };
+}
+
+function drawMessages() {
+  const active = conversations.get(selected);
+  main.innerHTML = heading('Your <em>conversations.</em>', 'Private messages between you and your collaborators.') +
+    '<button class="side-link" id="refresh-messages">Refresh messages</button>' +
+    (active ? `<div class="message-layout"><div class="threads">${[...conversations.values()].map(thread =>
+      `<button class="thread ${thread.id === selected ? 'active' : ''}" data-thread="${thread.id}"><b>${esc(thread.name)}</b></button>`
+    ).join('')}</div><section class="conversation"><h2>${esc(active.name)}</h2>
+      ${active.messages.slice().reverse().map(message => `<div class="bubble user-copy"><small>${message.sender_id === currentUser.id ? 'You' : esc(active.name)}</small><br>${esc(message.body)}</div>`).join('')}
+      <form id="reply-form"><label for="followup">Reply</label><textarea id="followup" rows="2" maxlength="2000" required></textarea>
+      <button class="primary">Send ↗</button></form><p class="hint">Showing up to 200 recent messages across conversations.</p></section></div>` :
+      '<p class="empty">No conversations yet. <button class="side-link" data-page="discover">Discover creatives →</button></p>');
+  document.getElementById('refresh-messages').onclick = render;
+  const form = document.getElementById('reply-form');
+  if (form) form.onsubmit = event => {
+    event.preventDefault();
+    sendMessage(active.id, document.getElementById('followup').value, form.querySelector('button'));
+  };
+}
+
+function compose(id, name, context) {
+  if (!requireProfile()) return;
+  target = id;
+  document.getElementById('recipient').textContent = 'Message ' + name;
+  document.getElementById('context').textContent = context;
+  messageInput.value = '';
+  sendButton.disabled = false;
+  composeDialog.showModal();
+}
+
+async function sendMessage(recipient, value, button) {
+  const body = value.trim();
+  if (!body || !recipient || !requireProfile()) return;
+  const userId = currentUser.id;
+  button.disabled = true;
+  try {
+    const { error } = await musicalityClient.from('messages').insert({ recipient_id: recipient, body });
+    if (userId !== currentUser?.id) return;
+    if (error) throw error;
+    composeDialog.close();
+    target = null;
+    selected = recipient;
+    page = 'messages';
+    render();
+    toast('Message sent.');
+  } catch {
+    if (userId === currentUser?.id) toast('Could not send the message. Check your connection and try again.');
+  } finally { button.disabled = false; }
+}
+sendButton.onclick = () => sendMessage(target, messageInput.value, sendButton);
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { page: destination, filter: category, save, message, reply, remove, thread } = button.dataset;
+  if (destination) { page = destination; render(); window.scrollTo(0, 0); }
+  if (category) { filter = category; render(); }
+  if (save) {
+    saved = saved.includes(save) ? saved.filter(id => id !== save) : [...saved, save];
+    try { localStorage.setItem(storageKey('saved'), JSON.stringify(saved)); }
+    catch { toast('This browser could not store your saved profiles.'); }
+    drawDirectory();
+  }
+  if (message) {
+    const profile = directory.find(item => item.id === message);
+    if (profile) compose(profile.id, profile.name, profile.looking || '');
+  }
+  if (reply) {
+    const opportunity = listings.find(item => String(item.id) === reply);
+    if (opportunity) compose(opportunity.owner_id, opportunity.profiles?.name || 'Musicality member', opportunity.title);
+  }
+  if (remove) removeOpportunity(button);
+  if (thread && conversations.has(thread)) { selected = thread; drawMessages(); }
+});

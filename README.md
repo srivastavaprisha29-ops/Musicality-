@@ -1,40 +1,18 @@
-# Musicality — find your sound, find your people
+# Musicality
 
-A music-first discovery and collaboration prototype.
+A collaboration app for musicians, bands, and studios. Signed-in members can opt in to discovery, publish opportunities, and exchange private messages. Saved profiles are stored in the current browser. The built-in player is an original synthesized preview.
 
-[Live demo](https://srivastavaprisha29-ops.github.io/Musicality-/)
+## Setup
 
-## Account features
-- Email/password signup, login, logout, confirmation email flow, and password recovery.
-- Login/create-account popup for signed-out visitors.
-- Editable profiles stored in Supabase, with owner-only read/write access.
-- Per-account browser storage for saved demo profiles and demo conversations.
+1. Use the intended Supabase project and apply `supabase/schema.sql` in its SQL Editor. The script can be reapplied and adds private-by-default visibility to existing profiles. Ensure the public project URL and publishable key in `auth.js` match that project.
+2. Enable email/password authentication and configure confirmation, recovery redirects, and mail delivery. Set the production Site URL and allowed redirect to the published app URL. For local testing also allow `http://localhost:8000/`.
+3. Run `python3 -m http.server 8000` from the repository root and open `http://localhost:8000/`. For GitHub Pages, publish the repository root from the release branch or after merging to `main`.
 
-## Still a prototype
-Discovery and opportunities show fictional sample profiles. Messages are local demos and are not delivered to other users. Audio is synthesized using the Web Audio API. Database-backed public discovery and real messaging are future work. Old unscoped prototype data is not imported into real accounts.
+## Before releasing
 
-## Required Supabase setup BEFORE merging/deploying
-1. In your Musicality Supabase project, open SQL Editor, create a query, paste `supabase/schema.sql`, and Run.
-2. Under Authentication → URL Configuration, set Site URL to:
-   `https://srivastavaprisha29-ops.github.io/Musicality-/`
-   Add this exact URL to the allowed Redirect URLs too.
-3. Enable the Email authentication provider and keep email confirmation enabled.
-4. Configure production email delivery before inviting a broad audience; the default mail service has delivery restrictions and limits.
-5. Test signup with an email you control, follow its confirmation link, log in, save a profile, refresh, and log out.
-6. Repeat with a second account and verify its profile is independent. Test password reset.
-7. Confirm anonymous database requests cannot read profiles and one user cannot read/update another user's row.
+- Confirm signup, confirmation, password recovery, login, logout, and session restoration with the configured service.
+- With two accounts, confirm profiles start private. Make one discoverable, publish an opportunity, then use the other account to find the profile, reply, and exchange messages. Refresh Messages to pick up new replies.
+- With a third account, verify database reads cannot return the first two users’ messages. Confirm logged-out requests cannot read app data. Hide the publisher’s profile and verify the directory and opportunity disappear for the other account.
+- Repeat the smoke test on the published URL. Verify mobile layout and the demo audio player.
 
-Only the public project URL and publishable key belong in `auth.js`. Never add a database password, secret key, or service-role key.
-
-## Run locally
-Serve the folder with `python3 -m http.server 8000`, then open http://localhost:8000.
-To test email redirects locally, add that origin/path to Supabase's allowed Redirect URLs.
-
-## Publish
-GitHub Pages: main branch, / (root). No build step is required.
-The Supabase browser SDK is loaded from a version-pinned CDN; an unavailable CDN displays a login service error.
-
-## Next milestones
-1. Real profile discovery with deliberate visibility controls.
-2. Secure database-backed messaging.
-3. Spotify integration and real previews.
+The app fetches the most recent 200 messages on opening or refreshing Messages. Profile discovery and opportunity listings use the Supabase project’s configured row limit.

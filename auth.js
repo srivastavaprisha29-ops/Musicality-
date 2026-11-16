@@ -40,17 +40,19 @@ function syncIdentity() {
 }
 async function applySession(session) {
   const version = ++sessionVersion;
-  currentUser = session?.user || null;
-  currentProfile = null;
-  inbox = readAccountList('inbox');
-  saved = readAccountList('saved');
-  selected = 0;
+  const nextUser = session?.user || null;
+  if (currentUser?.id !== nextUser?.id || !nextUser) {
+    currentUser = nextUser;
+    currentProfile = null;
+    resetWorkspace();
+  } else {
+    currentUser = nextUser;
+  }
   if (!currentUser) {
     page = 'discover'; render(); syncIdentity(); showAuth(); return;
   }
   authDialog.close();
   syncIdentity();
-  if (page === 'profile') render();
   const { data, error } = await musicalityClient.from('profiles').select('*').eq('id', currentUser.id).maybeSingle();
   if (version !== sessionVersion) return;
   if (error) {
@@ -127,14 +129,19 @@ function renderAccountProfile() {
     [['name','Your name'],['role','What do you do?'],['city','Your city'],['genres','Genres / sounds you love'],['looking','Who are you looking for?']]
       .map(([key,label]) => '<label for="' + key + '">' + label + '</label><input class="edit-input" id="' + key + '" name="' + key + '" maxlength="200" value="' + esc(p[key] || '') + '" ' + (key === 'name' ? 'required' : '') + '>').join('') +
     '<label for="prompt">We’ll work well together if…</label><textarea id="prompt" name="prompt" rows="3" maxlength="2000">' + esc(p.prompt || '') + '</textarea>' +
-    '<button class="primary" id="save-profile">Save profile ↗</button><p id="profile-status" class="hint" role="status">Saved securely to your account. Discovery currently shows sample profiles.</p></form>';
+    '<label for="kind">Profile type</label><select class="edit-input" id="kind" name="kind">' +
+      categories.map(kind => '<option' + (kind === p.kind ? ' selected' : '') + '>' + kind + '</option>').join('') + '</select>' +
+    '<label class="visibility-row"><input type="checkbox" name="discoverable"' + (p.discoverable ? ' checked' : '') + '> Show my profile and opportunities to signed-in members</label>' +
+    '<button class="primary" id="save-profile">Save profile ↗</button><p id="profile-status" class="hint" role="status">Your profile is private until you make it discoverable.</p></form>';
   document.getElementById('edit').onsubmit = async e => {
     e.preventDefault();
     const userId = currentUser?.id;
     if (!userId) { showAuth(); return; }
     const values = Object.fromEntries(new FormData(e.target));
     for (const key of Object.keys(values)) values[key] = values[key].trim();
+    values.discoverable = values.discoverable === 'on';
     if (!values.name) { document.getElementById('profile-status').textContent = 'Please enter your name.'; return; }
+    const status = document.getElementById('profile-status');
     const button = document.getElementById('save-profile');
     button.disabled = true;
     try {
@@ -142,10 +149,10 @@ function renderAccountProfile() {
       if (userId !== currentUser?.id) return;
       if (error) throw error;
       currentProfile = data; syncIdentity();
-      document.getElementById('profile-status').textContent = 'Profile saved to your account.';
+      status.textContent = 'Profile saved to your account.';
       toast('Your profile is saved.');
     } catch (error) {
-      if (userId === currentUser?.id) document.getElementById('profile-status').textContent = 'Could not save your profile. ' + (error.message || 'Please try again.');
+      if (userId === currentUser?.id) status.textContent = 'Could not save your profile. ' + (error.message || 'Please try again.');
     } finally { if (button.isConnected) button.disabled = false; }
   };
 }
@@ -159,7 +166,9 @@ if (!musicalityClient) {
     setTimeout(() => {
       if (event === 'PASSWORD_RECOVERY') {
         applySession(session).then(() => { setAuthMode('recovery'); showAuth(); });
-      } else if (event !== 'TOKEN_REFRESHED') applySession(session);
+      } else if (event === 'INITIAL_SESSION' || (session?.user?.id !== currentUser?.id && event !== 'TOKEN_REFRESHED')) {
+        applySession(session);
+      }
     }, 0);
   });
 }
