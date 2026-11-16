@@ -74,16 +74,29 @@ grant insert (recipient_id, body) on public.messages to authenticated;
 drop policy if exists "Read own conversations" on public.messages;
 create policy "Read own conversations" on public.messages for select to authenticated
   using ((select auth.uid()) in (sender_id, recipient_id));
+-- Use the caller's identity while avoiding a recursive messages policy lookup.
+create or replace function public.musicality_can_reply(peer uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.messages m
+    where m.sender_id = peer and m.recipient_id = (select auth.uid())
+  )
+$;
+revoke all on function public.musicality_can_reply(uuid) from public, anon;
+grant execute on function public.musicality_can_reply(uuid) to authenticated;
+
 drop policy if exists "Send to discoverable profiles or reply" on public.messages;
 create policy "Send to discoverable profiles or reply" on public.messages
   for insert to authenticated with check (
     sender_id = (select auth.uid()) and (
       exists (
         select 1 from public.profiles p where p.id = recipient_id and p.discoverable
-      ) or exists (
-        select 1 from public.messages prior
-        where prior.sender_id = messages.recipient_id and prior.recipient_id = (select auth.uid())
-      )
+      ) or (select public.musicality_can_reply(recipient_id))
     )
   );
 commit;
