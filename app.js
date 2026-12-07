@@ -38,6 +38,8 @@ function toast(message) {
 
 function resetWorkspace() {
   pageVersion++;
+  if(typeof portfolioOwner!=='undefined') portfolioOwner=null;
+  if(typeof stopPortfolioAudio==='function') stopPortfolioAudio();
   if (typeof activeProject !== 'undefined') activeProject=null;
   page = 'discover';
   directory = [];
@@ -69,6 +71,7 @@ function requireProfile() {
 
 async function render() {
   const version = ++pageVersion;
+  if(typeof stopPortfolioAudio==='function') stopPortfolioAudio();
   document.querySelectorAll('nav button').forEach(b => {
     b.classList.toggle('active', b.dataset.page === page);
   });
@@ -83,7 +86,7 @@ async function render() {
 
   main.innerHTML = '<p class="empty" role="status">Loading…</p>';
   try {
-    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects };
+    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects, music: loadMusic };
     const draw = await actions[page]();
     if (version === pageVersion) draw();
   } catch {
@@ -130,7 +133,7 @@ function drawDirectory() {
       <div class="tags">${profile.genres.split(',').map(genre => genre.trim()).filter(Boolean).map(genre => `<span>${esc(genre)}</span>`).join('')}</div>
       ${profile.prompt ? `<p class="quote">${esc(profile.prompt)}</p>` : ''}
       <div class="looking"><div><small>LOOKING FOR</small><b>${esc(profile.looking || 'Collaborators')}</b></div>
-      <button class="primary" data-message="${profile.id}">Message ↗</button></div>
+      <button class="side-link" data-portfolio="${profile.id}">Music</button><button class="primary" data-message="${profile.id}">Message ↗</button></div>
     </div></article>`;
   }).join('') || '<p class="empty">No matching profiles. Try another search or filter.</p>';
 }
@@ -324,6 +327,7 @@ document.addEventListener('click', event => {
   if (save) {
     toggleSaved(save, button);
   }
+  if(button.dataset.portfolio){portfolioOwner=button.dataset.portfolio;page='music';render();}
   if (message) {
     const profile = directory.find(item => item.id === message);
     if (profile) compose(profile.id, profile.name, profile.looking || '');
