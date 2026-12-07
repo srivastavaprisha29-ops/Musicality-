@@ -30,3 +30,11 @@ test('schema contains private defaults and participant policy',()=>{
  assert.match(sql,/discoverable boolean not null default false/i);
  assert.match(sql,/auth\.uid\(\)\) in \(sender_id, recipient_id\)/i);
 });
+
+test('saved profile migration restricts ownership',()=>{
+ const sql=read('supabase/migrations/002_saved_profiles.sql');
+ assert.match(sql,/enable row level security/i);
+ assert.match(sql,/primary key\(owner_id,profile_id\)/i);
+ assert.match(sql,/grant insert\(profile_id\)/i);
+ assert.equal((sql.match(/owner_id = \(select auth.uid\(\)\)/g)||[]).length,3);
+});
