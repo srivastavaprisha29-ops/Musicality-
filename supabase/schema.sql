@@ -81,12 +81,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $reply$
   select exists (
     select 1 from public.messages m
     where m.sender_id = peer and m.recipient_id = (select auth.uid())
   )
-$;
+$reply$;
 revoke all on function public.musicality_can_reply(uuid) from public, anon;
 grant execute on function public.musicality_can_reply(uuid) to authenticated;
 
