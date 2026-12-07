@@ -94,3 +94,17 @@ test('track storage is private and metadata owner-scoped',()=>{
  assert.match(sql,/visible boolean not null default false/i);
  assert.match(sql,/split_part\(object_path,'\/',1\)=owner_id::text/i);
 });
+
+test('compatibility scoring is bounded, explainable and ignores empty preferences',()=>{
+ const c=vm.createContext({});
+ vm.runInContext(read('discovery.js'),c);
+ assert.equal(vm.runInContext("matchProfile({},{}).score",c),0);
+ assert.equal(vm.runInContext("matchProfile({genres:'Jazz',city:'Paris',role:'Singer',looking:'Producer'},{genres:'jazz',city:'paris',role:'producer',looking:'singer'}).score",c),100);
+ assert.equal(vm.runInContext("matchProfile({genres:'Jazz, Jazz, Rock'},{genres:'jazz'}).score",c),25);
+});
+test('safety policies restrict new messages and report access',()=>{
+ const sql=read('supabase/migrations/007_safety.sql');
+ assert.match(sql,/messages_block_boundary.*as restrictive for insert/i);
+ assert.match(sql,/grant insert\(reported_id,reason,details\)/i);
+ assert.doesNotMatch(sql,/grant select[^;]*on public.member_reports/i);
+});
