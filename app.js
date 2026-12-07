@@ -11,6 +11,7 @@ let pageVersion = 0;
 let directory = [];
 let listings = [];
 let conversations = new Map();
+let messageLimit = 200;
 let selected = null;
 let target = null;
 let filter = 'All';
@@ -38,6 +39,7 @@ function resetWorkspace() {
   directory = [];
   listings = [];
   conversations = new Map();
+  messageLimit = 200;
   selected = null;
   target = null;
   filter = 'All';
@@ -185,7 +187,7 @@ async function loadMessages() {
   const userId = currentUser.id;
   const { data, error } = await musicalityClient.from('messages')
     .select('id,sender_id,recipient_id,body,created_at,sender:profiles!messages_sender_id_fkey(name),recipient:profiles!messages_recipient_id_fkey(name)')
-    .order('id', { ascending: false }).limit(200);
+    .order('id', { ascending: false }).limit(messageLimit);
   if (error) throw error;
   return () => {
     conversations = new Map();
@@ -210,9 +212,11 @@ function drawMessages() {
     ).join('')}</div><section class="conversation"><h2>${esc(active.name)}</h2>
       ${active.messages.slice().reverse().map(message => `<div class="bubble user-copy"><small>${message.sender_id === currentUser.id ? 'You' : esc(active.name)}</small><br>${esc(message.body)}</div>`).join('')}
       <form id="reply-form"><label for="followup">Reply</label><textarea id="followup" rows="2" maxlength="2000" required></textarea>
-      <button class="primary">Send ↗</button></form><p class="hint">Showing up to 200 recent messages across conversations.</p></section></div>` :
+      <button class="primary">Send ↗</button></form><p class="hint">Showing up to ${messageLimit} recent messages across conversations.</p>${messageLimit < 1000 ? '<button class="side-link" id="older-messages">Load older messages</button>' : ''}</section></div>` :
       '<p class="empty">No conversations yet. <button class="side-link" data-page="discover">Discover creatives →</button></p>');
   document.getElementById('refresh-messages').onclick = render;
+  const older = document.getElementById('older-messages');
+  if (older) older.onclick = () => { messageLimit = Math.min(1000, messageLimit + 200); render(); };
   const form = document.getElementById('reply-form');
   if (form) form.onsubmit = event => {
     event.preventDefault();
