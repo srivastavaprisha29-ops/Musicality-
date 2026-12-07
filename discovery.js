@@ -34,3 +34,12 @@ async function loadSafety(){
  return ()=>{main.innerHTML=heading('Community <em>safety.</em>','Manage blocked accounts.')+data.map(b=>'<p>Blocked member · '+esc(b.blocked_id)+' <button class="side-link" data-unblock="'+esc(b.blocked_id)+'">Unblock</button></p>').join('')+(data.length?'':'<p class="empty">No blocked accounts.</p>');
  main.querySelectorAll('[data-unblock]').forEach(b=>b.onclick=()=>recruitmentAction(b,()=>musicalityClient.from('member_blocks').delete().eq('blocked_id',b.dataset.unblock)));};
 }
+
+async function loadModeration(){
+ const check=await musicalityClient.rpc('musicality_is_moderator');
+ if(check.error||!check.data)return ()=>{main.innerHTML=heading('Moderation','Access restricted to authorized moderators.');};
+ const {data,error}=await musicalityClient.from('member_reports').select('id,reported_id,reason,details,status,created_at').order('id',{ascending:false}).limit(100);
+ if(error)throw error;
+ return ()=>{main.innerHTML=heading('Moderation <em>queue.</em>','Review confidential reports.')+data.map(r=>'<article class="opp"><h2>'+esc(r.reason)+'</h2><p>'+esc(r.reported_id)+' · '+esc(r.status)+'</p><p class="user-copy">'+esc(r.details)+'</p>'+(r.status==='pending'?'<button class="side-link" data-review="'+r.id+'" data-decision="resolved">Resolve</button><button class="side-link" data-review="'+r.id+'" data-decision="dismissed">Dismiss</button>':'')+'</article>').join('');
+ main.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>recruitmentAction(b,()=>musicalityClient.rpc('musicality_review_report',{report_id:Number(b.dataset.review),decision:b.dataset.decision})));};
+}
