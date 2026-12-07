@@ -4,7 +4,7 @@ Do not merge the integration branch until both MVP regression and Database integ
 
 ## Staging
 1. Provision a separate Supabase project, configure email confirmation and allowed redirect URLs.
-2. Apply baseline schema only on a fresh database, then migrations 002 through 007 in numeric order. Stop on any error.
+2. Apply baseline schema only on a fresh database, then migrations 002 through 008 in numeric order. Stop on any error.
 3. Use staging publishable credentials in a staging deployment; never expose service-role credentials.
 4. Create three test accounts and execute docs/release-gate.md and docs/recruitment-verification.md.
 5. Test private and shared audio with real files, signed URL expiry, blocked accounts, report submission, project membership and archive behavior.
@@ -19,4 +19,4 @@ Do not merge the integration branch until both MVP regression and Database integ
 6. Publish v1.0.0 only after production smoke passes.
 
 ## Known limitations
-Reports are stored but not reviewed by an in-app moderator. Signed audio URLs remain usable until expiry. Project membership does not yet support invitations or removal. The disposable PostgreSQL harness is not a substitute for Supabase service testing.
+Moderator review requires an explicitly provisioned moderator account. Report resolution does not automatically suspend accounts. Signed audio URLs remain usable until expiry. Project membership does not yet support invitations or removal. The disposable PostgreSQL harness is not a substitute for Supabase service testing.
