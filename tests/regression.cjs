@@ -62,3 +62,18 @@ test('recruitment migration restricts application ownership and transitions',()=
  assert.match(sql,/o.owner_id=\(select auth.uid\(\)\) and o.status='open'/i);
  assert.doesNotMatch(sql,/grant update[^;]*on public.applications/i);
 });
+
+test('project migration enforces membership and archive boundaries',()=>{
+ const sql=read('supabase/migrations/005_projects.sql');
+ for(const table of ['projects','project_members','project_posts','project_tasks']) assert.match(sql,new RegExp('alter table public\\.'+table+' enable row level security','i'));
+ assert.match(sql,/not writable or not p.archived/i);
+ assert.match(sql,/a.status='accepted' and o.owner_id=\(select auth.uid\(\)\)/i);
+ assert.match(sql,/grant update\(done\) on public.project_tasks/i);
+ assert.doesNotMatch(sql,/grant insert[^;]*on public.project_members/i);
+});
+test('studio is loaded before authentication',()=>{
+ const html=read('index.html');
+ assert.match(html,/data-page="projects"/);
+ assert.ok(html.indexOf('src="projects.js"')>0);
+ assert.ok(html.indexOf('src="projects.js"')<html.indexOf('src="auth.js"'));
+});
