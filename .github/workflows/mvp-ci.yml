@@ -21,3 +21,12 @@ jobs:
           node --check audio.js
       - name: Regression checks
         run: node --test tests/regression.cjs
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Mocked browser smoke
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
+          node tests/browser.cjs
