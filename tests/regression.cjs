@@ -52,3 +52,13 @@ test('thread grouping keeps messages separated by peer',()=>{
  assert.equal(vm.runInContext("conversations.get('b').messages.length",c),2);
  assert.equal(vm.runInContext("conversations.get('c').messages.length",c),1);
 });
+
+test('recruitment migration restricts application ownership and transitions',()=>{
+ const sql=read('supabase/migrations/004_recruitment.sql');
+ assert.match(sql,/unique\(opportunity_id,applicant_id\)/i);
+ assert.match(sql,/grant insert\(opportunity_id,note\)/i);
+ assert.match(sql,/a.status='pending'/i);
+ assert.match(sql,/decision='withdrawn' and a.applicant_id=\(select auth.uid\(\)\)/i);
+ assert.match(sql,/o.owner_id=\(select auth.uid\(\)\) and o.status='open'/i);
+ assert.doesNotMatch(sql,/grant update[^;]*on public.applications/i);
+});
