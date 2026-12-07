@@ -77,3 +77,20 @@ test('studio is loaded before authentication',()=>{
  assert.ok(html.indexOf('src="projects.js"')>0);
  assert.ok(html.indexOf('src="projects.js"')<html.indexOf('src="auth.js"'));
 });
+
+test('music URL and upload validation',()=>{
+ const c=vm.createContext({URL});
+ vm.runInContext(read('music.js'),c);
+ assert.equal(vm.runInContext("musicLink('https://open.spotify.com/track/example')",c),'https://open.spotify.com/track/example');
+ for(const url of ['javascript:alert(1)','https://open.spotify.com.evil.test/track/a','http://youtu.be/a','https://user@youtu.be/a']) assert.equal(vm.runInContext('musicLink('+JSON.stringify(url)+')',c),null);
+ assert.equal(vm.runInContext("validAudio({type:'audio/mpeg',size:20971520})",c),true);
+ assert.equal(vm.runInContext("validAudio({type:'audio/mpeg',size:20971521})",c),false);
+ assert.equal(vm.runInContext("validAudio({type:'text/html',size:100})",c),false);
+});
+test('track storage is private and metadata owner-scoped',()=>{
+ const sql=read('supabase/migrations/006_music_portfolio.sql');
+ assert.match(sql,/musicality-audio',false,20971520/i);
+ assert.match(sql,/alter table public.tracks enable row level security/i);
+ assert.match(sql,/visible boolean not null default false/i);
+ assert.match(sql,/split_part\(object_path,'\/',1\)=owner_id::text/i);
+});
