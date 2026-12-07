@@ -12,6 +12,10 @@ let directory = [];
 let listings = [];
 let conversations = new Map();
 let messageLimit = 200;
+let messageRows = [];
+let hasOlder = false;
+let readEnabled = false;
+let realtimeChannel = null;
 let selected = null;
 let target = null;
 let filter = 'All';
@@ -40,6 +44,8 @@ function resetWorkspace() {
   listings = [];
   conversations = new Map();
   messageLimit = 200;
+  messageRows = []; hasOlder = false; readEnabled = false;
+  if (realtimeChannel) { musicalityClient.removeChannel(realtimeChannel); realtimeChannel = null; }
   selected = null;
   target = null;
   filter = 'All';
@@ -183,24 +189,72 @@ async function removeOpportunity(button) {
   } finally { button.disabled = false; }
 }
 
+const messageFields = 'id,sender_id,recipient_id,body,created_at,sender:profiles!messages_sender_id_fkey(name),recipient:profiles!messages_recipient_id_fkey(name)';
+async function fetchMessagePage(before) {
+  const make = fields => {
+    let q = musicalityClient.from('messages').select(fields).order('id',{ascending:false}).limit(200);
+    return before == null ? q : q.lt('id',before);
+  };
+  let result = await make(messageFields+',read_at');
+  const enabled = !result.error;
+  if (result.error?.code === '42703' || result.error?.code === 'PGRST204') result = await make(messageFields);
+  if (result.error) throw result.error;
+  return {rows:result.data,enabled};
+}
+function rebuildThreads(userId) {
+  conversations = new Map();
+  for (const message of messageRows) {
+    const outgoing = message.sender_id === userId;
+    const id = outgoing ? message.recipient_id : message.sender_id;
+    const name = (outgoing ? message.recipient : message.sender)?.name || 'Musicality member';
+    if (!conversations.has(id)) conversations.set(id,{id,name,messages:[]});
+    conversations.get(id).messages.push(message);
+  }
+  if (!conversations.has(selected)) selected = conversations.keys().next().value;
+}
 async function loadMessages() {
   const userId = currentUser.id;
-  const { data, error } = await musicalityClient.from('messages')
-    .select('id,sender_id,recipient_id,body,created_at,sender:profiles!messages_sender_id_fkey(name),recipient:profiles!messages_recipient_id_fkey(name)')
-    .order('id', { ascending: false }).limit(messageLimit);
-  if (error) throw error;
+  const result = await fetchMessagePage();
   return () => {
-    conversations = new Map();
-    for (const message of data) {
-      const outgoing = message.sender_id === userId;
-      const id = outgoing ? message.recipient_id : message.sender_id;
-      const name = (outgoing ? message.recipient : message.sender)?.name || 'Musicality member';
-      if (!conversations.has(id)) conversations.set(id, { id, name, messages: [] });
-      conversations.get(id).messages.push(message);
-    }
-    if (!conversations.has(selected)) selected = conversations.keys().next().value;
-    drawMessages();
+    messageRows = result.rows; hasOlder = result.rows.length === 200; readEnabled = result.enabled;
+    rebuildThreads(userId); drawMessages(); connectMessages(userId);
   };
+}
+async function loadOlder(button) {
+  if (!hasOlder || button.disabled) return;
+  const version = pageVersion, userId = currentUser.id;
+  button.disabled = true;
+  try {
+    const result = await fetchMessagePage(messageRows.at(-1).id);
+    if (version !== pageVersion || currentUser?.id !== userId) return;
+    const ids = new Set(messageRows.map(m=>m.id));
+    messageRows.push(...result.rows.filter(m=>!ids.has(m.id)));
+    hasOlder = result.rows.length === 200;
+    rebuildThreads(userId); drawMessages();
+  } catch { if (version === pageVersion) toast('Could not load older messages.'); }
+  finally { button.disabled = false; }
+}
+function connectMessages(userId) {
+  if (realtimeChannel || !musicalityClient.channel) return;
+  realtimeChannel = musicalityClient.channel('inbox-'+userId)
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'messages',filter:'recipient_id=eq.'+userId},()=>{
+      if (currentUser?.id !== userId) return;
+      const count = document.getElementById('count');
+      if (count) count.textContent = '•';
+      // Do not overwrite a draft or loaded history on an incoming event.
+      toast('New message. Refresh Messages to view it.');
+    }).subscribe();
+}
+async function markThreadRead(thread) {
+  if (!readEnabled || !thread) return;
+  const userId = currentUser.id, version = pageVersion;
+  const incoming = thread.messages.filter(m=>m.recipient_id===userId && !m.read_at);
+  if (!incoming.length) return;
+  const {error} = await musicalityClient.rpc('musicality_mark_read',{peer:thread.id,through_id:incoming[0].id});
+  if (error || version!==pageVersion || currentUser?.id!==userId) return;
+  incoming.forEach(m=>m.read_at=new Date().toISOString());
+  const count=document.getElementById('count'); if(count) count.textContent='';
+  const label=document.querySelector('[data-thread="'+thread.id+'"] .unread'); if(label) label.remove();
 }
 
 function drawMessages() {
@@ -208,15 +262,16 @@ function drawMessages() {
   main.innerHTML = heading('Your <em>conversations.</em>', 'Private messages between you and your collaborators.') +
     '<button class="side-link" id="refresh-messages">Refresh messages</button>' +
     (active ? `<div class="message-layout"><div class="threads">${[...conversations.values()].map(thread =>
-      `<button class="thread ${thread.id === selected ? 'active' : ''}" data-thread="${thread.id}"><b>${esc(thread.name)}</b></button>`
+      `<button class="thread ${thread.id === selected ? 'active' : ''}" data-thread="${thread.id}"><b>${esc(thread.name)}</b>${readEnabled && thread.messages.some(m=>m.recipient_id===currentUser.id && !m.read_at) ? '<span class="unread"> · New</span>' : ''}</button>`
     ).join('')}</div><section class="conversation"><h2>${esc(active.name)}</h2>
       ${active.messages.slice().reverse().map(message => `<div class="bubble user-copy"><small>${message.sender_id === currentUser.id ? 'You' : esc(active.name)}</small><br>${esc(message.body)}</div>`).join('')}
       <form id="reply-form"><label for="followup">Reply</label><textarea id="followup" rows="2" maxlength="2000" required></textarea>
-      <button class="primary">Send ↗</button></form><p class="hint">Showing up to ${messageLimit} recent messages across conversations.</p>${messageLimit < 1000 ? '<button class="side-link" id="older-messages">Load older messages</button>' : ''}</section></div>` :
+      <button class="primary">Send ↗</button></form><p class="hint">Showing ${messageRows.length} loaded messages across conversations.</p>${hasOlder ? '<button class="side-link" id="older-messages">Load older messages</button>' : ''}</section></div>` :
       '<p class="empty">No conversations yet. <button class="side-link" data-page="discover">Discover creatives →</button></p>');
   document.getElementById('refresh-messages').onclick = render;
   const older = document.getElementById('older-messages');
-  if (older) older.onclick = () => { messageLimit = Math.min(1000, messageLimit + 200); render(); };
+  if (older) older.onclick = () => loadOlder(older);
+  markThreadRead(active).catch(()=>{});
   const form = document.getElementById('reply-form');
   if (form) form.onsubmit = event => {
     event.preventDefault();
