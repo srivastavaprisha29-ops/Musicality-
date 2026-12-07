@@ -124,7 +124,7 @@ document.getElementById('logout').onclick = async () => {
 function renderAccountProfile() {
   if (!currentUser) { main.innerHTML = '<div class="empty">Log in to create your profile.</div>'; showAuth(); return; }
   const p = currentProfile || { name: currentUser.user_metadata?.name || '', role:'',city:'',genres:'',looking:'',prompt:'' };
-  main.innerHTML = heading('YOUR CREATIVE SPACE','Your sound.<br>Your <em>identity.</em>','Create your own profile. Your changes are saved to your account.') +
+  main.innerHTML = heading('Your sound.<br>Your <em>identity.</em>','Create your own profile. Your changes are saved to your account.') +
     '<form id="edit" class="edit">' +
     [['name','Your name'],['role','What do you do?'],['city','Your city'],['genres','Genres / sounds you love'],['looking','Who are you looking for?']]
       .map(([key,label]) => '<label for="' + key + '">' + label + '</label><input class="edit-input" id="' + key + '" name="' + key + '" maxlength="200" value="' + esc(p[key] || '') + '" ' + (key === 'name' ? 'required' : '') + '>').join('') +
