@@ -38,3 +38,17 @@ test('saved profile migration restricts ownership',()=>{
  assert.match(sql,/grant insert\(profile_id\)/i);
  assert.equal((sql.match(/owner_id = \(select auth.uid\(\)\)/g)||[]).length,3);
 });
+
+test('read state migration limits updates to recipient and timestamp',()=>{
+ const sql=read('supabase/migrations/003_message_read_realtime.sql');
+ assert.match(sql,/grant update\(read_at\)/i);
+ assert.match(sql,/security invoker/i);
+ assert.match(sql,/where recipient_id=\(select auth.uid\(\)\)/i);
+ assert.match(sql,/id<=through_id and read_at is null/i);
+});
+test('thread grouping keeps messages separated by peer',()=>{
+ const c=harness();
+ vm.runInContext("messageRows=[{id:3,sender_id:'a',recipient_id:'b'},{id:2,sender_id:'c',recipient_id:'a'},{id:1,sender_id:'b',recipient_id:'a'}]; rebuildThreads('a')",c);
+ assert.equal(vm.runInContext("conversations.get('b').messages.length",c),2);
+ assert.equal(vm.runInContext("conversations.get('c').messages.length",c),1);
+});
