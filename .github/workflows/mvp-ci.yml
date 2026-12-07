@@ -20,6 +20,7 @@ jobs:
           node --check auth.js
           node --check audio.js
           node --check projects.js
+          node --check music.js
       - name: Regression checks
         run: node --test tests/regression.cjs
       - name: Install browser test dependency
