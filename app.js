@@ -42,6 +42,8 @@ function resetWorkspace() {
   query = '';
   saved = currentUser ? readAccountList('saved') : [];
   messageInput.value = '';
+  clearTimeout(toastTimer);
+  document.getElementById('toast').style.display = 'none';
   composeDialog.close();
 }
 
@@ -221,7 +223,8 @@ function compose(id, name, context) {
 
 async function sendMessage(recipient, value, button) {
   const body = value.trim();
-  if (!body || !recipient || !requireProfile()) return;
+  if (button.disabled || !body || !recipient || !requireProfile()) return;
+  if (body.length > 2000) { toast('Messages must be 2000 characters or fewer.'); return; }
   const userId = currentUser.id;
   const version = pageVersion;
   button.disabled = true;
