@@ -29,4 +29,24 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003'
 do $$ begin
  if exists(select 1 from public.messages) or exists(select 1 from public.applications) or exists(select 1 from public.projects) or exists(select 1 from public.project_posts) or exists(select 1 from public.saved_profiles) then raise exception 'Third account data leak'; end if;
 end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+insert into storage.objects(bucket_id,name) values('musicality-audio','00000000-0000-0000-0000-000000000001/private');
+insert into public.tracks(title,object_path) values('Private recording','00000000-0000-0000-0000-000000000001/private');
+insert into public.member_reports(reported_id,reason) values('00000000-0000-0000-0000-000000000003','spam');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+do $checks$ begin
+ if exists(select 1 from public.tracks) or exists(select 1 from storage.objects) then raise exception 'Private audio leak'; end if;
+ begin perform 1 from public.member_reports; raise exception 'Report access allowed'; exception when insufficient_privilege then null; end;
+ begin insert into storage.objects(bucket_id,name) values('musicality-audio','00000000-0000-0000-0000-000000000001/forged'); raise exception 'Foreign upload allowed'; exception when insufficient_privilege then null; end;
+end $checks$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+update public.tracks set visible=true;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+do $checks$ begin
+ if not exists(select 1 from public.tracks) or not exists(select 1 from storage.objects) then raise exception 'Shared audio unavailable'; end if;
+end $checks$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+do $checks$ begin
+ if exists(select 1 from public.tracks) or exists(select 1 from storage.objects) then raise exception 'Blocked audio leak'; end if;
+end $checks$;
 rollback;
