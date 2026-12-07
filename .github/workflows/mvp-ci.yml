@@ -21,6 +21,7 @@ jobs:
           node --check audio.js
           node --check projects.js
           node --check music.js
+          node --check discovery.js
       - name: Regression checks
         run: node --test tests/regression.cjs
       - name: Install browser test dependency
