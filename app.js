@@ -11,7 +11,6 @@ let pageVersion = 0;
 let directory = [];
 let listings = [];
 let conversations = new Map();
-let messageLimit = 200;
 let messageRows = [];
 let hasOlder = false;
 let readEnabled = false;
@@ -43,8 +42,8 @@ function resetWorkspace() {
   directory = [];
   listings = [];
   conversations = new Map();
-  messageLimit = 200;
   messageRows = []; hasOlder = false; readEnabled = false;
+  const count = document.getElementById('count'); if (count) count.textContent = '';
   if (realtimeChannel) { musicalityClient.removeChannel(realtimeChannel); realtimeChannel = null; }
   selected = null;
   target = null;
@@ -253,7 +252,7 @@ async function markThreadRead(thread) {
   const {error} = await musicalityClient.rpc('musicality_mark_read',{peer:thread.id,through_id:incoming[0].id});
   if (error || version!==pageVersion || currentUser?.id!==userId) return;
   incoming.forEach(m=>m.read_at=new Date().toISOString());
-  const count=document.getElementById('count'); if(count) count.textContent='';
+  const count=document.getElementById('count'); if(count) count.textContent=messageRows.some(m=>m.recipient_id===userId && !m.read_at) ? '•' : '';
   const label=document.querySelector('[data-thread="'+thread.id+'"] .unread'); if(label) label.remove();
 }
 
