@@ -135,57 +135,59 @@ function drawDirectory() {
 }
 
 async function loadOpportunities() {
-  const { data, error } = await musicalityClient.from('opportunities')
-    .select('id,owner_id,title,description,profiles(name)').order('id', { ascending: false });
-  if (error) throw error;
-  return () => {
-    listings = data;
-    main.innerHTML = heading('Open <em>opportunities.</em>', 'Find a project or post a call for collaborators.') +
-      (currentProfile?.discoverable ? `<form class="edit" id="new-listing">
-        <label for="listing-title">Title</label><input class="edit-input" id="listing-title" name="title" maxlength="120" required>
-        <label for="listing-description">Description</label><textarea id="listing-description" name="description" maxlength="2000" required></textarea>
-        <button class="primary">Publish opportunity ↗</button></form>` :
-      '<p class="hint">Make your profile discoverable to post an opportunity. <button class="side-link" data-page="profile">Edit profile →</button></p>') +
-      `<div class="opps">${listings.map(item => `<article class="opp"><small class="eyebrow">${esc(item.profiles?.name)}</small>
-        <h2>${esc(item.title)}</h2><p class="user-copy">${esc(item.description)}</p>
-        ${item.owner_id === currentUser.id
-          ? `<button class="side-link" data-remove="${item.id}">Remove opportunity</button>`
-          : `<button class="primary" data-reply="${item.id}">Reply ↗</button>`}
-      </article>`).join('') || '<p class="empty">No opportunities have been posted yet.</p>'}</div>`;
-    const form = document.getElementById('new-listing');
-    if (form) form.onsubmit = publishOpportunity;
+  const userId=currentUser.id;
+  let result=await musicalityClient.from('opportunities').select('id,owner_id,title,description,compensation,status,role_needed,profiles(name)').order('id',{ascending:false});
+  const structured=!result.error;
+  if(result.error?.code==='42703'||result.error?.code==='PGRST204') result=await musicalityClient.from('opportunities').select('id,owner_id,title,description,profiles(name)').order('id',{ascending:false});
+  if(result.error) throw result.error;
+  let applications=[];
+  if(structured){
+    const a=await musicalityClient.from('applications').select('id,opportunity_id,applicant_id,note,status').order('id',{ascending:false});
+    if(a.error) throw a.error;
+    applications=a.data;
+  }
+  return ()=>{
+    listings=result.data;
+    main.innerHTML=heading('Open <em>opportunities.</em>','Find a project or recruit collaborators.')+
+      (currentProfile?.discoverable ? '<form class="edit" id="new-listing"><label for="listing-title">Title</label><input class="edit-input" id="listing-title" name="title" maxlength="120" required><label for="listing-description">Description</label><textarea id="listing-description" name="description" maxlength="2000" required></textarea>'+
+      (structured?'<label>Role needed<input class="edit-input" name="role_needed" maxlength="120"></label><label>Compensation<select class="edit-input" name="compensation"><option value="unspecified">To be discussed</option><option value="paid">Paid</option><option value="unpaid">Unpaid</option></select></label>':'')+
+      '<button class="primary">Publish opportunity ↗</button></form>':'<p class="hint">Make your profile discoverable to publish opportunities.</p>')+
+      '<div class="opps">'+listings.map(item=>{
+        const own=item.owner_id===userId;
+        const related=applications.filter(a=>a.opportunity_id===item.id);
+        const mine=related.find(a=>a.applicant_id===userId);
+        return '<article class="opp"><small class="eyebrow">'+esc(item.profiles?.name)+'</small><h2>'+esc(item.title)+'</h2><p class="user-copy">'+esc(item.description)+'</p>'+
+          (structured?'<p class="hint">'+esc([item.role_needed,item.compensation,item.status].filter(Boolean).join(' · '))+'</p>':'')+
+          (own?(structured?'<form class="edit" data-edit-listing="'+item.id+'"><label>Title<input class="edit-input" name="title" maxlength="120" required value="'+esc(item.title)+'"></label><label>Description<textarea name="description" maxlength="2000" required>'+esc(item.description)+'</textarea></label><button class="side-link">Save edits</button></form><button class="side-link" data-listing-status="'+item.id+'" data-status="'+(item.status==='open'?'closed':'open')+'">'+(item.status==='open'?'Close listing':'Reopen listing')+'</button>':'<button class="side-link" data-remove="'+item.id+'">Remove opportunity</button>'):
+          '<button class="primary" data-reply="'+item.id+'">Message ↗</button>')+
+          (structured&&own?related.map(a=>'<div class="bubble"><p class="user-copy">'+esc(a.note)+'</p><small>'+esc(a.status)+'</small>'+ (a.status==='pending'&&item.status==='open'?decisionButton(a.id,'accepted')+decisionButton(a.id,'declined'):'')+'</div>').join(''):
+          structured&&mine?'<p>Application: '+esc(mine.status)+'</p>'+(mine.status==='pending'?decisionButton(mine.id,'withdrawn'):''):
+          structured&&item.status==='open'?'<form class="edit" data-apply="'+item.id+'"><label>Application note<textarea name="note" maxlength="2000" required></textarea></label><button class="primary">Apply ↗</button></form>':'')+'</article>';
+      }).join('')+'</div>'+
+      (structured?'<h2>My applications</h2>'+applications.filter(a=>a.applicant_id===userId).map(a=>'<p>Opportunity #'+esc(a.opportunity_id)+' · '+esc(a.status)+(a.status==='pending'?decisionButton(a.id,'withdrawn'):'')+'</p>').join(''):'');
+    const form=document.getElementById('new-listing'); if(form) form.onsubmit=publishOpportunity;
+    main.querySelectorAll('[data-apply]').forEach(form=>form.onsubmit=e=>{e.preventDefault();if(!requireProfile())return;const note=new FormData(form).get('note').trim();if(note) recruitmentAction(form.querySelector('button'),()=>musicalityClient.from('applications').insert({opportunity_id:Number(form.dataset.apply),note}));});
+    main.querySelectorAll('[data-edit-listing]').forEach(form=>form.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(form));v.title=v.title.trim();v.description=v.description.trim();if(v.title&&v.description)recruitmentAction(form.querySelector('button'),()=>musicalityClient.from('opportunities').update(v).eq('id',form.dataset.editListing));});
+    main.querySelectorAll('[data-listing-status]').forEach(b=>b.onclick=()=>recruitmentAction(b,()=>musicalityClient.from('opportunities').update({status:b.dataset.status}).eq('id',b.dataset.listingStatus)));
+    main.querySelectorAll('[data-decision]').forEach(b=>b.onclick=()=>recruitmentAction(b,()=>musicalityClient.rpc('musicality_application_decide',{application_id:Number(b.dataset.application),decision:b.dataset.decision})));
   };
 }
-
-async function publishOpportunity(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = Object.fromEntries(new FormData(form));
-  const title = values.title.trim();
-  const description = values.description.trim();
-  if (!title || !description) { toast('Add a title and description.'); return; }
-  const button = form.querySelector('button');
-  button.disabled = true;
-  const version = pageVersion;
-  try {
-    const { error } = await musicalityClient.from('opportunities').insert({ title, description });
-    if (error) throw error;
-    if (version === pageVersion) render();
-  } catch {
-    if (version === pageVersion) toast('Could not publish this opportunity.');
-  } finally { button.disabled = false; }
+function decisionButton(id,decision){return '<button class="side-link" data-application="'+id+'" data-decision="'+decision+'">'+({accepted:'Accept',declined:'Decline',withdrawn:'Withdraw'}[decision])+'</button>';}
+async function recruitmentAction(button,action){
+ if(button.disabled)return;
+ const version=pageVersion,userId=currentUser.id;button.disabled=true;
+ try{const {error}=await action();if(error)throw error;if(version===pageVersion&&currentUser?.id===userId)render();}
+ catch{if(version===pageVersion&&currentUser?.id===userId)toast('Could not complete this action. Please try again.');}
+ finally{button.disabled=false;}
 }
-
-async function removeOpportunity(button) {
-  button.disabled = true;
-  const version = pageVersion;
-  try {
-    const { error } = await musicalityClient.from('opportunities').delete().eq('id', button.dataset.remove);
-    if (error) throw error;
-    if (version === pageVersion) render();
-  } catch {
-    if (version === pageVersion) toast('Could not remove this opportunity.');
-  } finally { button.disabled = false; }
+async function publishOpportunity(event){
+ event.preventDefault();const form=event.currentTarget;const values=Object.fromEntries(new FormData(form));
+ for(const key of Object.keys(values))values[key]=values[key].trim();
+ if(!values.title||!values.description)return;
+ await recruitmentAction(form.querySelector('button'),()=>musicalityClient.from('opportunities').insert(values));
+}
+async function removeOpportunity(button){
+ await recruitmentAction(button,()=>musicalityClient.from('opportunities').delete().eq('id',button.dataset.remove));
 }
 
 const messageFields = 'id,sender_id,recipient_id,body,created_at,sender:profiles!messages_sender_id_fkey(name),recipient:profiles!messages_recipient_id_fkey(name)';
