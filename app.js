@@ -223,11 +223,13 @@ async function sendMessage(recipient, value, button) {
   const body = value.trim();
   if (!body || !recipient || !requireProfile()) return;
   const userId = currentUser.id;
+  const version = pageVersion;
   button.disabled = true;
   try {
     const { error } = await musicalityClient.from('messages').insert({ recipient_id: recipient, body });
     if (userId !== currentUser?.id) return;
     if (error) throw error;
+    if (version !== pageVersion) { toast('Message sent.'); return; }
     composeDialog.close();
     target = null;
     selected = recipient;
