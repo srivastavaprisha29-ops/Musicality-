@@ -38,6 +38,7 @@ function toast(message) {
 
 function resetWorkspace() {
   pageVersion++;
+  if (typeof activeProject !== 'undefined') activeProject=null;
   page = 'discover';
   directory = [];
   listings = [];
@@ -82,7 +83,7 @@ async function render() {
 
   main.innerHTML = '<p class="empty" role="status">Loading…</p>';
   try {
-    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages };
+    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects };
     const draw = await actions[page]();
     if (version === pageVersion) draw();
   } catch {
