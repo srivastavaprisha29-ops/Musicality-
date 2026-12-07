@@ -45,6 +45,7 @@ async function applySession(session) {
     currentUser = nextUser;
     currentProfile = null;
     resetWorkspace();
+    if (typeof stopAudio === 'function') stopAudio();
   } else {
     currentUser = nextUser;
   }
@@ -114,12 +115,17 @@ document.getElementById('forgot-password').onclick = async () => {
   finally { button.disabled = false; }
 };
 document.getElementById('logout').onclick = async () => {
-  const { error } = await musicalityClient.auth.signOut();
-  if (error) { toast('Could not log out. Try again.'); return; }
-  stopAudio();
-  document.getElementById('compose').close();
-  await applySession(null);
-  setAuthMode('login');
+  const button = document.getElementById('logout');
+  button.disabled = true;
+  try {
+    const { error } = await musicalityClient.auth.signOut();
+    if (error) throw error;
+    stopAudio();
+    document.getElementById('compose').close();
+    await applySession(null);
+    setAuthMode('login');
+  } catch { toast('Could not log out. Try again.'); }
+  finally { button.disabled = false; }
 };
 function renderAccountProfile() {
   if (!currentUser) { main.innerHTML = '<div class="empty">Log in to create your profile.</div>'; showAuth(); return; }
