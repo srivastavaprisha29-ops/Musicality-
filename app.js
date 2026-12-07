@@ -38,6 +38,7 @@ function toast(message) {
 
 function resetWorkspace() {
   pageVersion++;
+  if(typeof resetDiscoveryPreferences==='function') resetDiscoveryPreferences();
   if(typeof portfolioOwner!=='undefined') portfolioOwner=null;
   if(typeof stopPortfolioAudio==='function') stopPortfolioAudio();
   if (typeof activeProject !== 'undefined') activeProject=null;
@@ -86,7 +87,7 @@ async function render() {
 
   main.innerHTML = '<p class="empty" role="status">Loading…</p>';
   try {
-    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects, music: loadMusic };
+    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects, music: loadMusic, safety: loadSafety };
     const draw = await actions[page]();
     if (version === pageVersion) draw();
   } catch {
@@ -112,18 +113,20 @@ async function loadDiscovery() {
     main.innerHTML = heading('Find your sound.<br><em>Find your people.</em>', 'Discover musicians, bands, and studios looking for collaborators.') +
       `<div class="filters">${['All', ...categories, 'Saved'].map(value =>
         `<button class="chip ${value === filter ? 'active' : ''}" data-filter="${value}">${value}</button>`
-      ).join('')}<input aria-label="Search creatives" class="search" id="search" placeholder="Name, genre, city" value="${esc(query)}"></div><section id="feed"></section>`;
+      ).join('')}<input aria-label="Search creatives" class="search" id="search" placeholder="Name, genre, city" value="${esc(query)}"></div><div class="filters"><label>Sort <select id="discovery-sort"><option value="name">Name</option><option value="match">Compatibility</option></select></label><input id="city-filter" class="search" aria-label="Filter city" placeholder="City" value="${esc(cityFilter)}"><input id="genre-filter" class="search" aria-label="Filter genre" placeholder="Genre" value="${esc(genreFilter)}"></div><section id="feed"></section>`;
     document.getElementById('search').oninput = event => { query = event.target.value; drawDirectory(); };
+    const sort=document.getElementById('discovery-sort');sort.value=discoverySort;sort.onchange=()=>{discoverySort=sort.value;drawDirectory();};
+    for(const [id,set] of [['city-filter',v=>cityFilter=v],['genre-filter',v=>genreFilter=v]])document.getElementById(id).oninput=e=>{set(e.target.value);drawDirectory();};
     drawDirectory();
   };
 }
 
 function drawDirectory() {
   const term = query.trim().toLowerCase();
-  const profiles = directory.filter(profile =>
+  const profiles = rankDiscovery(directory.filter(profile =>
     (filter === 'All' || filter === profile.kind || (filter === 'Saved' && saved.includes(profile.id))) &&
-    [profile.name, profile.role, profile.genres, profile.city].join(' ').toLowerCase().includes(term)
-  );
+    [profile.name, profile.role, profile.genres, profile.city,profile.looking].join(' ').toLowerCase().includes(term)
+  ),currentProfile);
   document.getElementById('feed').innerHTML = profiles.map(profile => {
     const isSaved = saved.includes(profile.id);
     return `<article class="profile-card live-card"><div class="card-body">
@@ -131,10 +134,11 @@ function drawDirectory() {
       <p>${[profile.role, profile.city].filter(Boolean).map(esc).join(' · ')}</p></div>
       <button class="save ${isSaved ? 'saved' : ''}" aria-label="Save ${esc(profile.name)}" aria-pressed="${isSaved}" data-save="${profile.id}">${isSaved ? '♥' : '♡'}</button></div>
       <div class="tags">${profile.genres.split(',').map(genre => genre.trim()).filter(Boolean).map(genre => `<span>${esc(genre)}</span>`).join('')}</div>
+      ${currentProfile ? `<p class="hint">Match score ${profile.match.score}/100 · ${esc(profile.match.reasons.join(" · ")||"No matching preferences yet")}</p>` : ""}
       ${profile.prompt ? `<p class="quote">${esc(profile.prompt)}</p>` : ''}
       <div class="looking"><div><small>LOOKING FOR</small><b>${esc(profile.looking || 'Collaborators')}</b></div>
       <button class="side-link" data-portfolio="${profile.id}">Music</button><button class="primary" data-message="${profile.id}">Message ↗</button></div>
-    </div></article>`;
+    <div class="filters"><button class="side-link" data-block="${profile.id}">Block</button><button class="side-link" data-report="${profile.id}">Report</button></div></div></article>`;
   }).join('') || '<p class="empty">No matching profiles. Try another search or filter.</p>';
 }
 
@@ -324,6 +328,8 @@ document.addEventListener('click', event => {
   const { page: destination, filter: category, save, message, reply, remove, thread } = button.dataset;
   if (destination) { page = destination; render(); window.scrollTo(0, 0); }
   if (category) { filter = category; render(); }
+  if(button.dataset.block)blockMember(button.dataset.block,button);
+  if(button.dataset.report)reportMember(button.dataset.report,button);
   if (save) {
     toggleSaved(save, button);
   }
