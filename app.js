@@ -102,6 +102,7 @@ async function loadDiscovery() {
   const userId = currentUser.id, version = pageVersion;
   const bookmarks = await musicalityClient.from('saved_profiles').select('profile_id').eq('owner_id', userId);
   if (version !== pageVersion || currentUser?.id !== userId) return () => {};
+  if(bookmarks.error && !['42P01','PGRST205'].includes(bookmarks.error.code)) throw bookmarks.error;
   savedRemote = !bookmarks.error;
   if (savedRemote) saved = bookmarks.data.map(row => row.profile_id);
   const { data, error } = await musicalityClient.from('profiles')
@@ -326,7 +327,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   const { page: destination, filter: category, save, message, reply, remove, thread } = button.dataset;
-  if (destination) { page = destination; render(); window.scrollTo(0, 0); }
+  if (destination) { if(destination==='music') portfolioOwner=null; page = destination; render(); window.scrollTo(0, 0); }
   if (category) { filter = category; render(); }
   if(button.dataset.block)blockMember(button.dataset.block,button);
   if(button.dataset.report)reportMember(button.dataset.report,button);
