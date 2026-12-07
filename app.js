@@ -87,7 +87,7 @@ async function render() {
 
   main.innerHTML = '<p class="empty" role="status">Loading…</p>';
   try {
-    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects, music: loadMusic, safety: loadSafety };
+    const actions = { discover: loadDiscovery, explore: loadOpportunities, messages: loadMessages, projects: loadProjects, music: loadMusic, safety: loadSafety, moderation: loadModeration };
     const draw = await actions[page]();
     if (version === pageVersion) draw();
   } catch {
