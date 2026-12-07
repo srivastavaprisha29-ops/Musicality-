@@ -16,6 +16,8 @@ let target = null;
 let filter = 'All';
 let query = '';
 let saved = [];
+let savedPending = new Set();
+let savedRemote = false;
 let toastTimer;
 
 function heading(title, description) {
@@ -41,6 +43,8 @@ function resetWorkspace() {
   filter = 'All';
   query = '';
   saved = currentUser ? readAccountList('saved') : [];
+  savedPending = new Set();
+  savedRemote = false;
   messageInput.value = '';
   clearTimeout(toastTimer);
   document.getElementById('toast').style.display = 'none';
@@ -83,6 +87,11 @@ async function render() {
 }
 
 async function loadDiscovery() {
+  const userId = currentUser.id, version = pageVersion;
+  const bookmarks = await musicalityClient.from('saved_profiles').select('profile_id').eq('owner_id', userId);
+  if (version !== pageVersion || currentUser?.id !== userId) return () => {};
+  savedRemote = !bookmarks.error;
+  if (savedRemote) saved = bookmarks.data.map(row => row.profile_id);
   const { data, error } = await musicalityClient.from('profiles')
     .select('id,name,role,city,genres,looking,prompt,kind')
     .eq('discoverable', true).neq('id', currentUser.id).order('name').order('id');
@@ -252,10 +261,7 @@ document.addEventListener('click', event => {
   if (destination) { page = destination; render(); window.scrollTo(0, 0); }
   if (category) { filter = category; render(); }
   if (save) {
-    saved = saved.includes(save) ? saved.filter(id => id !== save) : [...saved, save];
-    try { localStorage.setItem(storageKey('saved'), JSON.stringify(saved)); }
-    catch { toast('This browser could not store your saved profiles.'); }
-    drawDirectory();
+    toggleSaved(save, button);
   }
   if (message) {
     const profile = directory.find(item => item.id === message);
@@ -268,3 +274,26 @@ document.addEventListener('click', event => {
   if (remove) removeOpportunity(button);
   if (thread && conversations.has(thread)) { selected = thread; drawMessages(); }
 });
+
+async function toggleSaved(id, button) {
+  if (!currentUser || savedPending.has(id)) return;
+  const userId = currentUser.id, version = pageVersion, pending = savedPending, remote = savedRemote;
+  const removing = saved.includes(id);
+  pending.add(id); button.disabled = true;
+  try {
+    if (remote) {
+      const result = removing
+        ? await musicalityClient.from('saved_profiles').delete().eq('owner_id',userId).eq('profile_id',id)
+        : await musicalityClient.from('saved_profiles').insert({profile_id:id});
+      if (result.error) throw result.error;
+    }
+    if (currentUser?.id !== userId || pending !== savedPending) return;
+    saved = removing ? saved.filter(x => x !== id) : [...saved,id];
+    if (!remote) {
+      localStorage.setItem(storageKey('saved'),JSON.stringify(saved));
+      toast('Saved on this browser only.');
+    }
+    if (version === pageVersion && page === 'discover') drawDirectory();
+  } catch { if (currentUser?.id === userId) toast('Could not update saved profiles. Try again.'); }
+  finally { pending.delete(id); button.disabled = false; }
+}
