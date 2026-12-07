@@ -36,7 +36,7 @@ insert into public.member_reports(reported_id,reason) values('00000000-0000-0000
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
 do $checks$ begin
  if exists(select 1 from public.tracks) or exists(select 1 from storage.objects) then raise exception 'Private audio leak'; end if;
- begin perform 1 from public.member_reports; raise exception 'Report access allowed'; exception when insufficient_privilege then null; end;
+ if exists(select 1 from public.member_reports) then raise exception 'Report access allowed'; end if;
  begin insert into storage.objects(bucket_id,name) values('musicality-audio','00000000-0000-0000-0000-000000000001/forged'); raise exception 'Foreign upload allowed'; exception when insufficient_privilege then null; end;
 end $checks$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
@@ -49,4 +49,16 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002'
 do $checks$ begin
  if exists(select 1 from public.tracks) or exists(select 1 from storage.objects) then raise exception 'Blocked audio leak'; end if;
 end $checks$;
+reset role;
+insert into public.moderators(user_id) values('00000000-0000-0000-0000-000000000003');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+do $moderation_test$ begin
+ begin perform public.musicality_review_report(1,'resolved'); raise exception 'Unauthorized review allowed'; exception when raise_exception then if sqlerrm='Unauthorized review allowed' then raise; end if; end;
+end $moderation_test$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',true);
+select public.musicality_review_report(1,'resolved');
+do $moderation_test$ begin
+ if not exists(select 1 from public.member_reports where id=1 and status='resolved' and reviewed_by=auth.uid()) then raise exception 'Review audit missing'; end if;
+end $moderation_test$;
 rollback;
