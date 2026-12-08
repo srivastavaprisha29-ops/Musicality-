@@ -75,6 +75,7 @@ async function render() {
   if(typeof stopPortfolioAudio==='function') stopPortfolioAudio();
   document.querySelectorAll('nav button').forEach(b => {
     b.classList.toggle('active', b.dataset.page === page);
+    if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   });
   if (!currentUser) {
     main.replaceChildren();
