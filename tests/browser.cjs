@@ -29,6 +29,7 @@ const assert = require('node:assert/strict');
  const signed=await browser.newPage();
  const errors=[];signed.on('pageerror',e=>errors.push(e.message));
  await signed.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({contentType:'application/javascript',body:`
+ (()=>{
  const me={id:'00000000-0000-0000-0000-000000000001',user_metadata:{name:'Test musician'}};
  const profile={id:me.id,name:'Test musician',role:'Producer',city:'Paris',genres:'Jazz',looking:'Singer',prompt:'',kind:'Individuals',discoverable:true};
  const peer={...profile,id:'00000000-0000-0000-0000-000000000002',name:'Test singer',role:'Singer'};
@@ -36,9 +37,10 @@ const assert = require('node:assert/strict');
  q.eq=(k,v)=>{if(k==='id'&&v===me.id)own=true;return q};q.maybeSingle=q.single=()=>{single=true;return q};
  q.then=(resolve,reject)=>Promise.resolve({data:table==='profiles'?(single||own?profile:[peer]):[],error:null}).then(resolve,reject);return q;}
  window.supabase={createClient:()=>({auth:{onAuthStateChange(cb){setTimeout(()=>cb('INITIAL_SESSION',{user:me}),0)},signOut:async()=>({error:null})},from:query,rpc:async()=>({data:false,error:null}),channel:()=>{const c={on:()=>c,subscribe:()=>c};return c},removeChannel:async()=>{}})};
+ })();
  `}));
  await signed.goto('http://127.0.0.1:8000/');
- await signed.getByText('Test singer',{exact:true}).waitFor();
+ try { await signed.getByText('Test singer',{exact:true}).waitFor(); } catch(e) { console.error('Authenticated startup:',errors,await signed.locator('body').innerText()); throw e; }
  await signed.locator('[data-save]').first().click();
  await signed.locator('[data-message]').first().click();
  await signed.locator('#compose').waitFor({state:'visible'});
