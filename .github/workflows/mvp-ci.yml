@@ -1,0 +1,35 @@
+name: MVP regression
+on:
+  pull_request:
+  push:
+    branches: [main, feat/supabase-accounts]
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          node --check app.js
+          node --check auth.js
+          node --check audio.js
+          node --check projects.js
+          node --check music.js
+          node --check discovery.js
+      - name: Regression checks
+        run: node --test tests/regression.cjs
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Mocked browser smoke
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 &
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
+          node tests/browser.cjs

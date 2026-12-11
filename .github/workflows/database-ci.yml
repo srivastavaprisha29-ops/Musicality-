@@ -1,0 +1,30 @@
+name: Database integration
+on:
+  pull_request:
+  push:
+    branches: [main, feat/supabase-accounts]
+permissions:
+  contents: read
+jobs:
+  migrations:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: test-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply schema and all migrations
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/database-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/schema.sql
+          for migration in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -f "$migration"; done
+          psql -v ON_ERROR_STOP=1 -f tests/database-integration.sql
