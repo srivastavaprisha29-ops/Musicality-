@@ -47,6 +47,7 @@ const assert = require('node:assert/strict');
  await signed.locator('#compose .close').click();
  for(const width of [1440,768,375,320]){
   await signed.setViewportSize({width,height:900});
+  assert.ok(await signed.locator('#logout').isVisible(),'Logout hidden at '+width);
   for(const route of ['discover','explore','messages','music','projects','profile','safety','moderation']){
    await signed.locator('[data-page="'+route+'"]:visible').first().click();
    await signed.locator('#main h1').waitFor();
